@@ -1,108 +1,117 @@
-# Ship skills
+# Ship
 
-Một bộ skill cho AI agent, dẫn dắt một người **không rành kỹ thuật** từ ý tưởng tới sản phẩm
-chạy thật trên internet, do chính họ vận hành.
+A reusable skill kit that takes one owner and an AI agent from a raw idea to a product
+running on the internet, one step at a time.
 
-Đây là **bộ khuôn dùng lại**: cài một lần, rồi mỗi người dùng tạo dự án riêng. Bộ khuôn giữ
-quy trình và luật; dự án giữ sự thật và code.
+Every step ends with an artifact on disk. The agent does not move on because the chat
+sounded convincing; it moves on when the file exists and its exit criteria are true.
 
-## Ý tưởng trong một câu
+## Why it exists
 
-Biến việc xây sản phẩm thành **11 bước có giấy tờ** (đánh số 0–11, bước 7–8 chung một): agent
-không sang bước sau khi chưa ghi ra file, và mỗi phiên bắt đầu bằng việc đọc `docs/STATE.md` +
-10 mục cuối `docs/PROGRESS.md` — nên agent không quên và không nói suông.
+- **One step, one artifact, one decision.** Chat is for the next move; the file is the memory.
+- **Hard gates where mistakes are expensive:** the data shape (step 3), the first deploy
+  (step 6), spending money, and deleting data.
+- **Evidence is a command and its real output.** A green tick without output is not evidence.
+- **No invented facts.** Prices, limits and versions are looked up, dated and cited, or marked
+  `TODO(verify: …)`.
+- **Small on purpose.** One behavior per turn, one vertical slice per change.
 
-## Cấu trúc
+## Requirements
 
-```
-ship-skills/
-  src/en/ship/                 ← bản duy nhất trong git, cũng là bản được cài vào máy
-    SKILL.md                   bìa: cách làm việc, định tuyến, luật chính
-    architecture/README.md     bản đồ hệ thống: các lớp, cấu trúc dự án, bố cục code, host
-    stages/
-      0-access.md              bước 0: ý định local/online, Git local, checklist tài khoản cho bước 6
-      1-idea.md                bước 1: brief, chỉ số, ba điều không làm, brand
-      2-behavior.md            bước 2: hành vi kiểm được, 3–7 tiêu chí, trần 5 hành vi
-      3-erd.md                 bước 3: ERD crow's foot, từ điển một dòng, sáu câu review
-      4-database.md            bước 4: engine, migration, seed, reset, bằng chứng
-      5-safety.md              bước 5: bí mật, database riêng tư, bảng quyền, validate
-      6-deploy.md              bước 6: bộ xương hosted hoặc local, URL, rollback
-      7-slice.md               bước 7–8: lát cắt dọc, test, preview, merge
-      9-ops.md                 bước 9: sổ vận hành, rollback, backup, cảnh báo
-      10-prelaunch.md          bước 10: đo lường, hardening, chi phí, pháp lý
-      11-launch.md             bước 11: go/no-go, khai trương, review, sổ tay
-    scripts/check-erd.sh       kiểm hình ERD; được copy vào dự án mới
-    scripts/check-map.sh       kiểm bản đồ hệ thống M0/M1/M2; được copy vào dự án mới
-    references/
-      pipeline.md              11 bước: mục đích, đầu ra, tiêu chí xong
-      rules.md                 35 luật, đánh số để trích dẫn
-      decisions.md             các nhánh khi user chỉ có ý tưởng: đề xuất hay hỏi, ràng buộc, dừng cứng
-      craft.md                 code đúng cho một lát: API, 4 trạng thái màn hình, tranh chấp, tiền, tiếp cận
-      ontology.md              bản đồ: 4 lớp, 5 cột quan hệ, 7 câu hỏi, script kiểm, giao thức đánh giá
-      memory.md                định dạng STATE.md + PROGRESS.md
-      quality.md               bằng chứng, mức test, ba lần thử, tìm nguyên nhân gốc
-      free-tier.md             chọn nền tảng + database, số đã kiểm ngày 2026-12-11
-    templates/                 sinh ra khi scaffold project
-      AGENTS.md  docs-README.md  skills-README.md
-  scripts/
-    install.sh                 cài bản EN (backup vào .backups/, giữ 3 bản)
-    check-parity.sh            báo khi VI và EN lệch nhau (chỉ có ở bản local)
-    new-project.sh             tạo cây dự án theo pipeline
-  tests/run.sh                 test hồi quy: checker ERD + đủ file giai đoạn
-  .gitignore                   bỏ qua bản VI, trial, backup và rác hệ điều hành
-```
+- `bash` and `git`
+- An agent host that discovers skills; the install path below targets OpenCode
+- A deploy host account, chosen in step 6, only when the product needs one
 
-## Chỉ push bản EN
-
-Repo trên git chỉ có `src/en/ship`, `scripts/install.sh`, `scripts/new-project.sh`, `tests/` và
-`README.md`. `.gitignore` giữ những thứ sau ở lại máy, không đẩy lên:
-
-| Bị bỏ qua | Vì sao |
-|---|---|
-| `src/vi/` | bản tiếng Việt bạn dùng để sửa; bản cài và bản push là EN |
-| `trials/` | ba kịch bản thử, có thư mục `.git` lồng nhau, không thuộc bộ kit |
-| `TODOS.md` | ghi chú nội bộ, không phải tài liệu cho người dùng bộ kit |
-| `scripts/check-parity.sh` | chỉ có nghĩa khi `src/vi/` còn trên máy |
-
-`tests/run.sh` tự bỏ qua phần kiểm VI khi không thấy `src/vi/`, nên một bản clone chỉ có EN vẫn
-chạy test xanh.
-
-## Dùng
+## Quick start
 
 ```bash
-./scripts/install.sh                          # cài global cho OpenCode
-./scripts/new-project.sh ../du-an-cua-toi      # tạo dự án mới ở bước 0
-./scripts/new-project.sh ../api --engineer     # cùng cây, dòng chủ sản phẩm là kỹ sư
-./scripts/check-parity.sh                     # kiểm VI/EN (chỉ khi còn src/vi)
-./tests/run.sh                                # test checker ERD + cấu trúc bộ kit
+git clone https://github.com/luong006/framework-for-AI-assissted-engineering.git
+cd framework-for-AI-assissted-engineering
+
+./scripts/install.sh                  # global: ~/.config/opencode/skills/ship
+./scripts/install.sh .opencode        # project-local: ./.opencode/skills/ship
+
+./scripts/new-project.sh ~/my-product "What it is, and for whom"
+./scripts/new-project.sh ~/api --engineer   # technical owner line instead of the default
 ```
 
-Sau khi cài, mở phiên mới và nói việc cần làm. Agent thấy skill `ship` và đi theo pipeline.
+`install.sh` moves a previous install into `.backups/` and keeps the last three; it never
+deletes the old one. `new-project.sh` creates the folder tree, `AGENTS.md`, `docs/`,
+`db/`, `app/`, `skills/` and a `STATE.md` sitting at step 0, and never overwrites a file.
 
-## Nguyên tắc
+After installing, start a fresh session and say what you want to build. The agent reads
+`docs/STATE.md`, the last ten entries of `docs/PROGRESS.md`, and the stage file for the
+current step.
 
-1. **Giấy tờ trên đĩa, không phải lời nói.** Không có file thì không tính là xong.
-2. **Hai bộ nhớ, hai việc.** `STATE.md` là ảnh chụp, `PROGRESS.md` là nhật ký.
-3. **Viết nháp trước, hỏi sau.** Đa số người dùng chỉ đưa ý tưởng: agent viết giấy tờ từ mặc
-   định, ghi giả định, rồi hỏi tối đa 2 câu để sửa. Phỏng vấn đầy đủ chỉ khi họ muốn.
-4. **Triển khai sớm.** Bước 6 đã có URL thật, không phải bước cuối.
-5. **Đi dọc, không đi ngang.** Mỗi lượt một hành vi, xuyên database → API → giao diện.
-6. **Không mặc định thương hiệu.** Nền tảng chọn theo free tier, lý do ghi vào ADR.
-7. **Không bịa.** Giá, giới hạn, phiên bản phải tra, có nguồn và ngày.
+## Layout
 
-## Trạng thái
+```
+ship/
+  SKILL.md                     working style, routing, hard rules, lazy loading
+  architecture/README.md       system map: layers, project structure, code boundaries
+  stages/
+    0-access.md                local or online intent, accounts, secrets
+    1-idea.md                  brief, metric, non-goals, brand
+    2-behavior.md              testable behaviors, 3–7 criteria, five-behavior cap
+    3-erd.md                   crow's-foot ERD, one-line dictionary, six review questions
+    4-database.md              engine, migrations, seed, reset, proof
+    5-safety.md                secrets, private database, permission matrix, validation
+    6-deploy.md                walking skeleton, /api/health, smoke test, rollback
+    7-slice.md                 steps 7–8: vertical slice, preview, merge, regression
+    9-ops.md                   runbook, rollback, backup and restore, alerts
+    10-prelaunch.md            measurement, hardening, cost, legal when it applies
+    11-launch.md               go/no-go, launch checklist, first two weeks, maintenance
+  references/
+    pipeline.md                11 steps: purpose, output, exit criteria
+    rules.md                   numbered hard rules, quoted by id
+    decisions.md               branches when the owner only has an idea
+    craft.md                   API, screen states, money, concurrency, accessibility
+    ontology.md                four layers, relationships, audit protocol
+    memory.md                  STATE.md and PROGRESS.md formats
+    quality.md                 evidence, test levels, three-attempt budget
+    free-tier.md               dated platform and database limits
+  templates/                   AGENTS.md, docs-README.md, skills-README.md
+  scripts/check-erd.sh         lints the step-3 diagram; --require-approval closes the gate
+  scripts/check-map.sh         lints the system-map shape (M0/M1/M2)
 
-**Đã xong — khung chạy được:** pipeline 11 bước, 35 luật, định dạng bộ nhớ, bản đồ kiến trúc,
-bố cục code có ranh giới web/api, 3 template dự án, 3 script, scaffold tạo đúng cây thư mục.
-Lõi viết ít code của Ponytail nằm sẵn trong `craft.md` và `quality.md` — không cần cài skill ngoài.
+scripts/install.sh             installs the skill, with backups
+scripts/new-project.sh         scaffolds a project at step 0
+tests/run.sh                   regression tests for the checkers and the file set
+```
 
-**Đã xong — nội dung bước 0–11:** mỗi bước có bộ câu hỏi, quy trình, khuôn giấy tờ, tiêu chí
-xong và lỗi thường gặp. `quality.md` giữ bằng chứng và chống lặp lỗi; `check-erd.sh` kiểm hình
-ERD; bước 4 chứng minh database dựng lại từ 0; bước 5 chốt quyền và validate; bước 6 có URL
-thật hoặc profile local; bước 7–8 là vòng lát cắt; bước 9–11 lo vận hành, khai trương và bảo trì.
+## The pipeline
 
-**Chưa xong:** bộ eval, một dự án pilot thật, và recipe từng nền tảng.
-Không còn bước nào chỉ dựa vào văn bản `pipeline.md`.
+| Step | Artifact | Gate |
+|---|---|---|
+| 0 | `docs/0-intake/access.md` | local, browser-only or online, and who approves what |
+| 1 | `docs/1-idea/brief.md` | one sentence, one metric with a number and a date |
+| 2 | `docs/2-behavior/prd.md` | testable behaviors, no more than five |
+| 3 | `docs/3-erd/erd.md` | **hard stop:** `ERD approved` line plus `erd_approved` in `STATE.md` |
+| 4 | `db/README.md` | schema rebuilds from zero with one command |
+| 5 | `docs/5-safety/architecture.md` | who sees which row, secrets stay server-side |
+| 6 | `docs/6-deploy/plan.md` | real URL, `/api/health` 200/503, smoke test |
+| 7–8 | `docs/7-slices/<slice>.md` | preview approved, then merged and regression-tested |
+| 9 | `docs/9-ops/runbook.md` | a stranger can find rollback and restore |
+| 10 | `docs/10-prelaunch/readiness.md` | measurement, hardening, cost, legal |
+| 11 | `docs/11-launch/checklist.md` | go/no-go, first two weeks, monthly review |
 
-Nghĩa là: chạy hôm nay thì agent đi đúng thứ tự, bước nào cũng có quy trình riêng và khuôn giấy
-tờ. Xem `TODOS.md` để biết việc còn lại.
+Step 7–8 is one file and one loop: build one behavior end to end, prove it on a preview,
+merge, keep the earlier slices green.
+
+## Commands
+
+```bash
+./tests/run.sh                                 # checkers, stage set, reference set
+./ship/scripts/check-erd.sh docs/3-erd/erd.md
+./ship/scripts/check-erd.sh --require-approval docs/3-erd/erd.md   # step 4 gate
+```
+
+After `new-project.sh`, the two checkers are copied into the project's `scripts/`, so the
+commands there are `./scripts/check-erd.sh` and `./scripts/check-map.sh`.
+
+## What it is not
+
+The kit is process, memory and evidence. It does not replace engineering judgment. A product
+with payments, transactional email, background jobs, file upload, high traffic, a team, or
+formal compliance needs more than this kit: CI templates, a real test strategy, security
+review, observability, and a deployed pilot that reaches step 11.

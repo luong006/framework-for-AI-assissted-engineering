@@ -4,13 +4,12 @@
 #   tests/run.sh
 #
 # A valid fixture must pass; an invalid one must fail. Shape only, not meaning.
-# Every routed stage and shared reference must exist in English. The Vietnamese working
-# copy is checked too when src/vi is present; a published EN-only clone has no src/vi.
+# Every routed stage and shared reference must exist.
 
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-CHECK="$ROOT/src/en/ship/scripts/check-erd.sh"
+CHECK="$ROOT/ship/scripts/check-erd.sh"
 fail=0
 
 run() { # run <file> <expected-exit> <label>
@@ -66,7 +65,7 @@ else
 fi
 
 echo "== map checker =="
-MAP="$ROOT/src/en/ship/scripts/check-map.sh"
+MAP="$ROOT/ship/scripts/check-map.sh"
 maprun() { # maprun <file> <expected-exit> <label>
   local out got
   out="$("$MAP" "$ROOT/tests/map/$1" 2>&1)"
@@ -97,17 +96,12 @@ else
 fi
 
 echo "== stage set =="
-have_vi=0
-[[ -d "$ROOT/src/vi/ship" ]] && have_vi=1
 for stage in 0-access 1-idea 2-behavior 3-erd 4-database 5-safety \
              6-deploy 7-slice 9-ops 10-prelaunch 11-launch; do
-  en_ok=0; vi_ok=0
-  [[ -f "$ROOT/src/en/ship/stages/$stage.md" ]] && en_ok=1
-  [[ -f "$ROOT/src/vi/ship/stages/$stage.md" ]] && vi_ok=1
-  if (( en_ok )) && { (( ! have_vi )) || (( vi_ok )); }; then
-    if (( have_vi )); then echo "  ok    $stage (en + vi)"; else echo "  ok    $stage (en)"; fi
+  if [[ -f "$ROOT/ship/stages/$stage.md" ]]; then
+    echo "  ok    $stage"
   else
-    echo "  FAIL  $stage is missing on one side"
+    echo "  FAIL  $stage is missing"
     fail=1
   fi
 done
@@ -125,7 +119,7 @@ CONTRACT=(
 )
 for stage in 0-access 1-idea 2-behavior 3-erd 4-database 5-safety \
              6-deploy 7-slice 9-ops 10-prelaunch 11-launch; do
-  f="$ROOT/src/en/ship/stages/$stage.md"
+  f="$ROOT/ship/stages/$stage.md"
   prev=0
   ok=1
   for h in "${CONTRACT[@]}"; do
@@ -143,13 +137,10 @@ done
 
 echo "== reference set =="
 for ref in pipeline rules memory quality free-tier decisions ontology craft; do
-  en_ok=0; vi_ok=0
-  [[ -f "$ROOT/src/en/ship/references/$ref.md" ]] && en_ok=1
-  [[ -f "$ROOT/src/vi/ship/references/$ref.md" ]] && vi_ok=1
-  if (( en_ok )) && { (( ! have_vi )) || (( vi_ok )); }; then
-    if (( have_vi )); then echo "  ok    $ref (en + vi)"; else echo "  ok    $ref (en)"; fi
+  if [[ -f "$ROOT/ship/references/$ref.md" ]]; then
+    echo "  ok    $ref"
   else
-    echo "  FAIL  $ref is missing on one side"
+    echo "  FAIL  $ref is missing"
     fail=1
   fi
 done

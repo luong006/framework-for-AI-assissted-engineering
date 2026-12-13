@@ -1,28 +1,13 @@
-# Trial runs are local evidence, not part of the kit. They contain generated sample
-# projects with their own nested .git directories.
-trials/
-
-# Empty scaffold repository kept on disk; the kit's git root is the project root.
-AI-assissted-engineering/
-
-# The Vietnamese working copy, internal notes and the VI/EN drift checker are local-only.
-# The published repository is the English build in src/en/ship.
-src/vi/
-TODOS.md
-scripts/check-parity.sh
-
-# Installer backups (.backups/ship.<timestamp>)
-.backups/
-*.bak
-
-# OS and editor junk
 .DS_Store
 Thumbs.db
 *.swp
 *~
-
-# Local logs, temp files and caches
 *.log
 *.tmp
-__pycache__/
 node_modules/
+
+# Local installs and backups inside a project
+.backups/
+.env
+.env.*
+!.env.example

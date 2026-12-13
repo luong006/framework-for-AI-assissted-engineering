@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Install the English build of the ship skill.
+# Install the ship skill.
 #
 #   ./scripts/install.sh              -> ~/.config/opencode/skills/ship  (global)
 #   ./scripts/install.sh .opencode    -> ./.opencode/skills/ship         (project)
@@ -9,7 +9,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SRC="$ROOT/src/en/ship"
+SRC="$ROOT/ship"
 TARGET="${1:-$HOME/.config/opencode/skills}"
 
 [[ -f "$SRC/SKILL.md" ]] || { echo "missing $SRC/SKILL.md"; exit 1; }

@@ -12,7 +12,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-TPL="$ROOT/src/en/ship/templates"
+TPL="$ROOT/ship/templates"
 
 engineer=0
 positional=()
@@ -58,14 +58,14 @@ put AGENTS.md            AGENTS.md
 put docs-README.md       docs/README.md
 put skills-README.md     skills/README.md
 
-if [[ -f "$ROOT/src/en/ship/scripts/check-erd.sh" ]]; then
-  cp "$ROOT/src/en/ship/scripts/check-erd.sh" "$DIR/scripts/check-erd.sh"
+if [[ -f "$ROOT/ship/scripts/check-erd.sh" ]]; then
+  cp "$ROOT/ship/scripts/check-erd.sh" "$DIR/scripts/check-erd.sh"
   chmod +x "$DIR/scripts/check-erd.sh"
   echo "create scripts/check-erd.sh"
 fi
 
-if [[ -f "$ROOT/src/en/ship/scripts/check-map.sh" ]]; then
-  cp "$ROOT/src/en/ship/scripts/check-map.sh" "$DIR/scripts/check-map.sh"
+if [[ -f "$ROOT/ship/scripts/check-map.sh" ]]; then
+  cp "$ROOT/ship/scripts/check-map.sh" "$DIR/scripts/check-map.sh"
   chmod +x "$DIR/scripts/check-map.sh"
   echo "create scripts/check-map.sh"
 fi
