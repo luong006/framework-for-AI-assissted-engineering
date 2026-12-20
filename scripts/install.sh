@@ -3,6 +3,7 @@
 #
 #   ./scripts/install.sh              -> ~/.config/opencode/skills/ship  (global)
 #   ./scripts/install.sh .opencode    -> ./.opencode/skills/ship         (project)
+#   ./scripts/install.sh <dir>/skills -> <dir>/skills/ship
 #
 # A previous install is moved aside, never deleted.
 
@@ -19,6 +20,11 @@ else
 fi
 
 TARGET="${1:-$HOME/.config/opencode/skills}"
+# OpenCode discovers skills only inside a folder named skills/. A project invocation passes
+# the config root (.opencode), so add the marker folder unless it is already there.
+if [[ "$(basename "$TARGET")" != "skills" ]]; then
+  TARGET="$TARGET/skills"
+fi
 
 [[ -f "$SRC/SKILL.md" ]] || { echo "missing $SRC/SKILL.md"; exit 1; }
 

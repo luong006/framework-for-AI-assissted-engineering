@@ -175,9 +175,9 @@ if [[ -x "$ROOT/scripts/install.sh" ]]; then
   for i in 1 2 3 4 5; do
     "$ROOT/scripts/install.sh" "$target" >/dev/null 2>&1 || ok=0
   done
-  backups="$(find "$target/.backups" -mindepth 1 -maxdepth 1 -name 'ship.*' 2>/dev/null | wc -l | tr -d ' ')"
-  if (( ok )) && [[ -f "$target/ship/SKILL.md" ]] && [[ "$backups" == "3" ]]; then
-    echo "  ok    install survives a space in the target and keeps 3 backups"
+  backups="$(find "$target/skills/.backups" -mindepth 1 -maxdepth 1 -name 'ship.*' 2>/dev/null | wc -l | tr -d ' ')"
+  if (( ok )) && [[ -f "$target/skills/ship/SKILL.md" ]] && [[ "$backups" == "3" ]]; then
+    echo "  ok    install lands in skills/, survives a space in the target and keeps 3 backups"
   else
     echo "  FAIL  install (ok=$ok, backups=$backups, wanted 3)"
     fail=1
