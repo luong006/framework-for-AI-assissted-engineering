@@ -4,12 +4,21 @@
 #   tests/run.sh
 #
 # A valid fixture must pass; an invalid one must fail. Shape only, not meaning.
-# Every routed stage and shared reference must exist.
+# Every routed stage and shared reference must exist in English. The Vietnamese working
+# copy is checked too when src/vi is present; a published EN-only clone has no src/vi.
 
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-CHECK="$ROOT/ship/scripts/check-erd.sh"
+
+# Working copy keeps the skill in src/en/ship; the published clone keeps it in ship/.
+if [[ -d "$ROOT/ship" ]]; then
+  SHIP="$ROOT/ship"
+else
+  SHIP="$ROOT/src/en/ship"
+fi
+
+CHECK="$SHIP/scripts/check-erd.sh"
 fail=0
 
 run() { # run <file> <expected-exit> <label>
@@ -65,7 +74,7 @@ else
 fi
 
 echo "== map checker =="
-MAP="$ROOT/ship/scripts/check-map.sh"
+MAP="$SHIP/scripts/check-map.sh"
 maprun() { # maprun <file> <expected-exit> <label>
   local out got
   out="$("$MAP" "$ROOT/tests/map/$1" 2>&1)"
@@ -95,13 +104,101 @@ else
   fail=1
 fi
 
+echo "== erd checker: split blocks, drift, CRLF =="
+run "$ROOT/tests/erd/multiblock-bad.md" 1 "a bad second erDiagram block is graded"
+run "$ROOT/tests/erd/dictionary-drift.md" 1 "dictionary row with no table is rejected"
+
+tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
+awk '{printf "%s\r\n", $0}' "$ROOT/tests/erd/approved.md" > "$tmp/crlf-erd.md"
+out="$("$CHECK" --require-approval "$tmp/crlf-erd.md" 2>&1)"; got=$?
+if [[ "$got" == 0 ]]; then
+  echo "  ok    CRLF ERD is accepted"
+else
+  echo "  FAIL  CRLF ERD (exit $got)"
+  fail=1
+fi
+
+echo "== map checker: extra rules =="
+maprun invalid-constraint-target.md 1 "constraint pointing at a constraint is rejected"
+maprun invalid-m2-tech.md 1 "technology label at M2 is rejected"
+maprun invalid-no-before.md 1 "action without a before state is rejected"
+
+awk '{printf "%s\r\n", $0}' "$ROOT/tests/map/valid-m2.md" > "$tmp/crlf-map.md"
+out="$("$MAP" "$tmp/crlf-map.md" 2>&1)"; got=$?
+if [[ "$got" == 0 ]]; then
+  echo "  ok    CRLF map is accepted"
+else
+  echo "  FAIL  CRLF map (exit $got)"
+  fail=1
+fi
+
+# A word that merely ends in an id prefix ("SaaS-portal") is prose, not S-portal.
+awk '{ if ($0 ~ /^\| 1 \| Who can do each action\?/) sub(/\|$/, " and see SaaS-portal |"); print }' \
+  "$ROOT/tests/map/valid-m2.md" > "$tmp/prose-map.md"
+out="$("$MAP" "$tmp/prose-map.md" 2>&1)"; got=$?
+if [[ "$got" == 0 ]]; then
+  echo "  ok    'SaaS-portal' in an answer is not read as an id"
+else
+  echo "  FAIL  'SaaS-portal' in an answer (exit $got)"
+  printf '%s\n' "$out" | sed 's/^/        /'
+  fail=1
+fi
+
+echo "== scaffold =="
+if [[ -x "$ROOT/scripts/new-project.sh" ]]; then
+  out="$("$ROOT/scripts/new-project.sh" "$tmp/amp app" 'App & web | CLI \ end' 2>&1)"; got=$?
+  if [[ "$got" == 0 ]] && grep -qF 'App & web | CLI \ end' "$tmp/amp app/AGENTS.md" \
+      && ! grep -q '{{' "$tmp/amp app/AGENTS.md" \
+      && [[ -f "$tmp/amp app/.gitattributes" ]]; then
+    echo "  ok    scaffold keeps &, | and backslash literal and writes .gitattributes"
+  else
+    echo "  FAIL  scaffold with metacharacters (exit $got)"
+    head -5 "$tmp/amp app/AGENTS.md" 2>/dev/null | sed 's/^/        /'
+    fail=1
+  fi
+  out="$("$ROOT/scripts/new-project.sh" "$tmp/eng app" --engineer 2>&1)"; got=$?
+  if [[ "$got" == 0 ]] && grep -q 'A software engineer' "$tmp/eng app/AGENTS.md"; then
+    echo "  ok    --engineer writes the technical-owner line"
+  else
+    echo "  FAIL  --engineer mode (exit $got)"
+    fail=1
+  fi
+else
+  echo "  FAIL  scripts/new-project.sh is not executable"
+  fail=1
+fi
+
+echo "== install =="
+if [[ -x "$ROOT/scripts/install.sh" ]]; then
+  target="$tmp/ship test/.opencode"
+  ok=1
+  for i in 1 2 3 4 5; do
+    "$ROOT/scripts/install.sh" "$target" >/dev/null 2>&1 || ok=0
+  done
+  backups="$(find "$target/.backups" -mindepth 1 -maxdepth 1 -name 'ship.*' 2>/dev/null | wc -l | tr -d ' ')"
+  if (( ok )) && [[ -f "$target/ship/SKILL.md" ]] && [[ "$backups" == "3" ]]; then
+    echo "  ok    install survives a space in the target and keeps 3 backups"
+  else
+    echo "  FAIL  install (ok=$ok, backups=$backups, wanted 3)"
+    fail=1
+  fi
+else
+  echo "  FAIL  scripts/install.sh is not executable"
+  fail=1
+fi
+
 echo "== stage set =="
+have_vi=0
+[[ -d "$ROOT/src/vi/ship" ]] && have_vi=1
 for stage in 0-access 1-idea 2-behavior 3-erd 4-database 5-safety \
              6-deploy 7-slice 9-ops 10-prelaunch 11-launch; do
-  if [[ -f "$ROOT/ship/stages/$stage.md" ]]; then
-    echo "  ok    $stage"
+  en_ok=0; vi_ok=0
+  [[ -f "$SHIP/stages/$stage.md" ]] && en_ok=1
+  [[ -f "$ROOT/src/vi/ship/stages/$stage.md" ]] && vi_ok=1
+  if (( en_ok )) && { (( ! have_vi )) || (( vi_ok )); }; then
+    if (( have_vi )); then echo "  ok    $stage (en + vi)"; else echo "  ok    $stage (en)"; fi
   else
-    echo "  FAIL  $stage is missing"
+    echo "  FAIL  $stage is missing on one side"
     fail=1
   fi
 done
@@ -119,7 +216,7 @@ CONTRACT=(
 )
 for stage in 0-access 1-idea 2-behavior 3-erd 4-database 5-safety \
              6-deploy 7-slice 9-ops 10-prelaunch 11-launch; do
-  f="$ROOT/ship/stages/$stage.md"
+  f="$SHIP/stages/$stage.md"
   prev=0
   ok=1
   for h in "${CONTRACT[@]}"; do
@@ -137,10 +234,13 @@ done
 
 echo "== reference set =="
 for ref in pipeline rules memory quality free-tier decisions ontology craft; do
-  if [[ -f "$ROOT/ship/references/$ref.md" ]]; then
-    echo "  ok    $ref"
+  en_ok=0; vi_ok=0
+  [[ -f "$SHIP/references/$ref.md" ]] && en_ok=1
+  [[ -f "$ROOT/src/vi/ship/references/$ref.md" ]] && vi_ok=1
+  if (( en_ok )) && { (( ! have_vi )) || (( vi_ok )); }; then
+    if (( have_vi )); then echo "  ok    $ref (en + vi)"; else echo "  ok    $ref (en)"; fi
   else
-    echo "  FAIL  $ref is missing"
+    echo "  FAIL  $ref is missing on one side"
     fail=1
   fi
 done

@@ -199,7 +199,8 @@ Step 4 checks this line before doing anything; if it is missing, stop and come b
 ````markdown
 # ERD
 
-ERD approved: <name>, <date>. Covers: B1, B2, B3. Tables: 4.
+ERD approved: <name>, <date>
+Covers: B1, B2, B3. Tables: 4.
 
 ```mermaid
 erDiagram

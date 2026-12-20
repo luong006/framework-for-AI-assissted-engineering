@@ -8,11 +8,30 @@
 
 set -uo pipefail
 
+# Associative arrays need bash 4; macOS ships bash 3.2. Re-exec with a newer bash if one is
+# installed, otherwise say what to do instead of failing on a syntax error.
+if (( BASH_VERSINFO[0] < 4 )); then
+  for candidate in /opt/homebrew/bin/bash /usr/local/bin/bash; do
+    if [[ -x "$candidate" ]]; then
+      exec "$candidate" "$0" "$@"
+    fi
+  done
+  echo "check-map.sh needs bash 4 or newer; this is bash $BASH_VERSION." >&2
+  echo "Install one (brew install bash) and run: /opt/homebrew/bin/bash $0 <map>" >&2
+  exit 2
+fi
+
 file="${1:-}"
 if [[ -z "$file" || ! -f "$file" ]]; then
   echo "usage: check-map.sh <docs/1-idea/system-map.md>" >&2
   exit 2
 fi
+
+# Normalise CRLF: a map saved on Windows must not fail every heading check.
+clean="$(mktemp "${TMPDIR:-/tmp}/check-map.XXXXXX")" || exit 2
+trap 'rm -f "$clean"' EXIT
+tr -d '\r' < "$file" > "$clean"
+file="$clean"
 
 bad=0
 fail() { echo "FAIL $*" >&2; bad=1; }
@@ -139,6 +158,8 @@ for r in ${ROWS[@]+"${ROWS[@]}"}; do
   [[ -n "$label" ]] || fail "Actions/$id: empty label"
   [[ -n "${ACTOR[$actor]:-}" ]] || fail "Actions/$id: actor '$actor' is not an actor id"
   [[ -n "${RECORD[$object]:-}" ]] || fail "Actions/$id: object '$object' is not a record id"
+  [[ -n "${before// /}" && "$before" != "-" ]] || fail "Actions/$id: needs a 'before' state"
+  [[ -n "${after// /}" && "$after" != "-" ]] || fail "Actions/$id: needs an 'after' state"
   ACT_REFS["$actor"]=1; REC_REFS["$object"]=1
   if atleast M1; then
     [[ -n "$art" && "$art" != "-" ]] || fail "Actions/$id: empty artifact"
@@ -197,9 +218,14 @@ elif present "Services"; then
 fi
 
 # --- constraints resolve now ---------------------------------------------
+# Ontology: Constraint -> Action or Record, never to another constraint or an actor/service.
 for id in "${!CONSTRAINT[@]}"; do
   to="${CONSTRAINT[$id]}"
-  [[ -n "${ANYID[$to]:-}" ]] || fail "Constraints/$id: applies_to '$to' is not a node id"
+  if [[ ! "$to" =~ ^[XR]- ]]; then
+    fail "Constraints/$id: applies_to '$to' must be an Action (X-*) or a Record (R-*)"
+  elif [[ -z "${ANYID[$to]:-}" ]]; then
+    fail "Constraints/$id: applies_to '$to' is not a node id"
+  fi
 done
 
 # --- competency questions -------------------------------------------------
@@ -212,7 +238,9 @@ for r in ${ROWS[@]+"${ROWS[@]}"}; do
   n=$((n + 1))
   [[ "$num" == "$n" ]] || fail "Competency questions: row $n has number '$num'"
   [[ -n "$a" ]] || fail "Competency questions: row $n has no answer"
-  for tok in $(printf '%s' "$a" | grep -oE '[AXRCS]-[A-Za-z0-9-]+' || true); do
+  # An id reference must start at a word boundary: "see SaaS-portal" is prose, not S-portal.
+  for tok in $(printf '%s' "$a" | grep -oE '(^|[^A-Za-z0-9_-])([AXRCS]-[A-Za-z0-9-]+)' \
+      | sed -E 's/^[^A-Za-z0-9_-]//' || true); do
     [[ -n "${ANYID[$tok]:-}" ]] || fail "Competency questions: row $n points at unknown id '$tok'"
   done
 done
@@ -254,14 +282,14 @@ case "$level" in
 esac
 
 # --- technology in the product layer --------------------------------------
-if [[ "$level" != "M2" ]]; then
-  tech='app|api|database|db|server|host|hosting|cloud|http|https|sql|json|docker|kubernetes|redis|postgres|mysql|mongodb|aws|azure|gcp|vercel|netlify|supabase|firebase|react|nextjs|node|python|django|rails'
-  for id in "${!LABEL[@]}"; do
-    [[ "${KIND[$id]}" == "service" ]] && continue
-    grep -qiE "(^|[^a-z])($tech)([^a-z]|$)" <<< "${LABEL[$id]}" && \
-      fail "${KIND[$id]}s/$id: '${LABEL[$id]}' is technology, not a product word (M0/M1)"
-  done
-fi
+# Applies at every level, M2 included: services are the only place technology may be named,
+# and they are skipped here because they live in the Services table.
+tech='app|api|database|db|server|host|hosting|cloud|http|https|sql|json|docker|kubernetes|redis|postgres|postgresql|mysql|sqlite|mongodb|aws|azure|gcp|vercel|netlify|supabase|firebase|react|reactjs|nextjs|node|python|django|flask|fastapi|rails|express|prisma|drizzle|tailwind|stripe|github|typescript|graphql|webhook'
+for id in "${!LABEL[@]}"; do
+  [[ "${KIND[$id]}" == "service" ]] && continue
+  grep -qiE "(^|[^a-z])($tech)([^a-z]|$)" <<< "${LABEL[$id]}" && \
+    fail "${KIND[$id]}s/$id: '${LABEL[$id]}' is technology, not a product word"
+done
 
 # --- picture is a view, not a requirement --------------------------------
 grep -q '^```mermaid' "$file" || note "no mermaid picture; the tables are still the map"

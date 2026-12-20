@@ -1,2 +1,4 @@
-# Auto detect text files and perform LF normalization
-* text=auto
+# Normalise line endings in every clone, whatever the OS. The checkers read Markdown line by
+# line, so a CRLF working copy would break them.
+* text=auto eol=lf
+*.sh text eol=lf

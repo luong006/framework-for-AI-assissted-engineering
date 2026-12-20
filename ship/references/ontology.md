@@ -150,8 +150,8 @@ else changes.
 ## Constraints
 | id | kind | statement | applies_to | artifact |
 |---|---|---|---|---|
-| C-no-double | never | two confirmed bookings at the same time | R-booking | docs/2-behavior/behaviors.md#B1 |
-| C-cancel-own | requires | only the customer who booked may cancel | X-cancel | docs/2-behavior/behaviors.md#B3 |
+| C-no-double | never | two confirmed bookings at the same time | R-booking | docs/2-behavior/prd.md#B1 |
+| C-cancel-own | requires | only the customer who booked may cancel | X-cancel | docs/2-behavior/prd.md#B3 |
 
 ## Out of scope
 | item | why |

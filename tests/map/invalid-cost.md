@@ -18,8 +18,8 @@ flowchart LR
 
 | id | label | role_of | artifact |
 |---|---|---|---|
-| A-customer | Customer | person | docs/5-safety/visibility.md#customer |
-| A-barber | Barber | person | docs/5-safety/visibility.md#barber |
+| A-customer | Customer | person | docs/5-safety/architecture.md#customer |
+| A-barber | Barber | person | docs/5-safety/architecture.md#barber |
 
 ## Records
 
@@ -31,16 +31,16 @@ flowchart LR
 
 | id | label | actor | object | before | after | artifact |
 |---|---|---|---|---|---|---|
-| X-book | books | A-customer | R-booking | no booking at that time | requested | docs/2-behavior/behaviors.md#B1 |
-| X-confirm | confirms | A-barber | R-booking | requested | confirmed | docs/2-behavior/behaviors.md#B2 |
-| X-cancel | cancels | A-customer | R-booking | requested or confirmed | cancelled | docs/2-behavior/behaviors.md#B3 |
+| X-book | books | A-customer | R-booking | no booking at that time | requested | docs/2-behavior/prd.md#B1 |
+| X-confirm | confirms | A-barber | R-booking | requested | confirmed | docs/2-behavior/prd.md#B2 |
+| X-cancel | cancels | A-customer | R-booking | requested or confirmed | cancelled | docs/2-behavior/prd.md#B3 |
 
 ## Constraints
 
 | id | kind | statement | applies_to | artifact |
 |---|---|---|---|---|
-| C-no-double | never | two confirmed bookings at the same time | R-booking | docs/2-behavior/behaviors.md#B1 |
-| C-cancel-own | requires | only the customer who booked may cancel | X-cancel | docs/2-behavior/behaviors.md#B3 |
+| C-no-double | never | two confirmed bookings at the same time | R-booking | docs/2-behavior/prd.md#B1 |
+| C-cancel-own | requires | only the customer who booked may cancel | X-cancel | docs/2-behavior/prd.md#B3 |
 
 ## Out of scope
 

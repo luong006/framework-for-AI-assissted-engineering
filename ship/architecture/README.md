@@ -42,7 +42,7 @@ file moves without rewriting its content.
     6-deploy/ 7-slices/ 9-ops/ 10-prelaunch/ 11-launch/
   db/                    step 4: migrations/, seed/, reset.sh, generated schema.sql
   app/                   steps 6–8: the application
-  scripts/               check-erd.sh, one-off and CI scripts
+  scripts/               check-map.sh, check-erd.sh, one-off and CI scripts
 ```
 
 The folder number is the step number. Steps that produce code own a code folder (4 → `db/`,

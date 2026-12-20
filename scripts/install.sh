@@ -9,7 +9,15 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SRC="$ROOT/ship"
+
+# The repository layout differs between the working copy (src/en/ship) and the published
+# clone (ship/ at the root). Use whichever is present.
+if [[ -d "$ROOT/ship" ]]; then
+  SRC="$ROOT/ship"
+else
+  SRC="$ROOT/src/en/ship"
+fi
+
 TARGET="${1:-$HOME/.config/opencode/skills}"
 
 [[ -f "$SRC/SKILL.md" ]] || { echo "missing $SRC/SKILL.md"; exit 1; }
@@ -23,21 +31,36 @@ BACKUP_DIR="$TARGET/.backups"
 if [[ -e "$TARGET/ship" ]]; then
   stamp="$(date +%Y%m%d-%H%M%S)"
   mkdir -p "$BACKUP_DIR"
-  mv "$TARGET/ship" "$BACKUP_DIR/ship.$stamp"
-  echo "backed up old install to $BACKUP_DIR/ship.$stamp"
+  # Two installs inside the same second must not fight over the same directory name.
+  dest="$BACKUP_DIR/ship.$stamp"
+  n=1
+  while [[ -e "$dest" ]]; do
+    dest="$BACKUP_DIR/ship.$stamp.$n"
+    n=$((n + 1))
+  done
+  mv "$TARGET/ship" "$dest"
+  echo "backed up old install to $dest"
 fi
 
 cp -r "$SRC" "$TARGET/ship"
 
 # Keep the last three backups, drop the rest.
+# Names carry the timestamp, so a reverse name sort is newest first. One path per line keeps
+# spaces in $TARGET from splitting a path, and find/sort are portable (no GNU-only flags).
 if [[ -d "$BACKUP_DIR" ]]; then
-  ls -1dt "$BACKUP_DIR"/ship.* 2>/dev/null | tail -n +4 | xargs -r rm -rf
+  n=0
+  while IFS= read -r old; do
+    n=$((n + 1))
+    if (( n > 3 )); then
+      rm -rf "$old"
+    fi
+  done < <(find "$BACKUP_DIR" -mindepth 1 -maxdepth 1 -name 'ship.*' -print | LC_ALL=C sort -r)
 fi
 
 echo "installed -> $TARGET/ship"
 echo
 echo "files:"
-find "$TARGET/ship" -type f -printf '  %P\n' | sort
+(cd "$TARGET/ship" && find . -type f | sed 's|^\./||' | LC_ALL=C sort | sed 's|^|  |')
 echo
 echo "next: start a fresh session and say what you want to build."
 echo "the agent should read docs/STATE.md first, or start at step 0."

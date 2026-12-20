@@ -12,7 +12,15 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-TPL="$ROOT/ship/templates"
+
+# The repository layout differs between the working copy (src/en/ship) and the published
+# clone (ship/ at the root). Use whichever is present.
+if [[ -d "$ROOT/ship" ]]; then
+  SHIP="$ROOT/ship"
+else
+  SHIP="$ROOT/src/en/ship"
+fi
+TPL="$SHIP/templates"
 
 engineer=0
 positional=()
@@ -41,16 +49,27 @@ mkdir -p "$DIR"/db/{migrations,seed}
 mkdir -p "$DIR"/{app,skills,scripts}
 mkdir -p "$DIR"/app/{src/{web,api,shared},tests/{unit,e2e}}
 
+render() { # render <template> -> stdout
+  # Literal replacement: no regex, and `&`, `|`, `\` in a project name or sentence stay as typed.
+  # sed and awk gsub() both read `&` in a replacement as "the whole match", which silently
+  # corrupted the scaffold when the sentence was "App & web".
+  local line
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    line="${line//'{{PROJECT}}'/"$NAME"}"
+    line="${line//'{{ONE_SENTENCE}}'/"$LINE"}"
+    line="${line//'{{OWNER}}'/TODO(name)}"
+    line="${line//'{{OWNER_MODE}}'/"$OWNER_MODE"}"
+    printf '%s\n' "$line"
+  done < "$1"
+}
+
 put() { # put <template> <destination>
   local src="$TPL/$1" dst="$DIR/$2"
   if [[ -e "$dst" ]]; then
     echo "skip   $2 (exists)"
     return
   fi
-  sed -e "s|{{PROJECT}}|$NAME|g" \
-      -e "s|{{ONE_SENTENCE}}|$LINE|g" \
-      -e "s|{{OWNER}}|TODO(name)|g" \
-      "$src" | awk -v mode="$OWNER_MODE" '{ gsub(/\{\{OWNER_MODE\}\}/, mode); print }' > "$dst"
+  render "$src" > "$dst"
   echo "create $2"
 }
 
@@ -58,16 +77,26 @@ put AGENTS.md            AGENTS.md
 put docs-README.md       docs/README.md
 put skills-README.md     skills/README.md
 
-if [[ -f "$ROOT/ship/scripts/check-erd.sh" ]]; then
-  cp "$ROOT/ship/scripts/check-erd.sh" "$DIR/scripts/check-erd.sh"
+if [[ -f "$SHIP/scripts/check-erd.sh" ]]; then
+  cp "$SHIP/scripts/check-erd.sh" "$DIR/scripts/check-erd.sh"
   chmod +x "$DIR/scripts/check-erd.sh"
   echo "create scripts/check-erd.sh"
 fi
 
-if [[ -f "$ROOT/ship/scripts/check-map.sh" ]]; then
-  cp "$ROOT/ship/scripts/check-map.sh" "$DIR/scripts/check-map.sh"
+if [[ -f "$SHIP/scripts/check-map.sh" ]]; then
+  cp "$SHIP/scripts/check-map.sh" "$DIR/scripts/check-map.sh"
   chmod +x "$DIR/scripts/check-map.sh"
   echo "create scripts/check-map.sh"
+fi
+
+if [[ ! -e "$DIR/.gitattributes" ]]; then
+  cat > "$DIR/.gitattributes" <<'GITATTR'
+# Normalise line endings in every clone, whatever the OS. A CRLF copy of a Markdown table
+# breaks the checkers and the diffs.
+* text=auto eol=lf
+*.sh text eol=lf
+GITATTR
+  echo "create .gitattributes"
 fi
 
 if [[ ! -e "$DIR/.gitignore" ]]; then

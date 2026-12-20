@@ -26,11 +26,19 @@ if [[ -z "$file" || ! -f "$file" ]]; then
   exit 2
 fi
 
+# Normalise CRLF: a Markdown table saved on Windows must not fail every heading check.
+clean="$(mktemp "${TMPDIR:-/tmp}/check-erd.XXXXXX")" || exit 2
+trap 'rm -f "$clean"' EXIT
+tr -d '\r' < "$file" > "$clean"
+file="$clean"
+
+# Collect every mermaid block that holds an erDiagram. A large model splits one block per
+# domain; the second block is graded like the first.
 block="$(awk '
   /^```mermaid[[:space:]]*$/ { inb=1; buf=""; next }
   /^```[[:space:]]*$/ && inb {
     inb=0
-    if (buf ~ /(^|\n)erDiagram[[:space:]]*\n/) { printf "%s", buf; exit }
+    if (buf ~ /(^|\n)erDiagram[[:space:]]*\n/) { printf "%s\n", buf }
     next
   }
   inb { buf = buf $0 "\n" }
@@ -133,9 +141,15 @@ entities="$(printf '%s\n' "$block" | awk '
     print line
   }')"
 
+dictionary="$(awk '
+  /^## (One row is|Một dòng là)/ { inside=1; next }
+  inside && /^## / { exit }
+  inside { print }
+' "$file")"
+
 while IFS= read -r e; do
   [[ -n "$e" ]] || continue
-  row="$(grep -E "^\| *\`$e\` *\|" "$file" | head -n 1)"
+  row="$(printf '%s\n' "$dictionary" | grep -E "^\| *\`$e\` *\|" | head -n 1)"
   if [[ -z "$row" ]]; then
     echo "FAIL no 'One row is' dictionary row for: $e"
     status=1
@@ -148,6 +162,16 @@ while IFS= read -r e; do
   [[ -n "${onerow// /}" ]] || { echo "FAIL dictionary row for $e has no 'one row is' sentence"; status=1; }
   [[ -n "${ondelete// /}" ]] || { echo "FAIL dictionary row for $e has no delete rule"; status=1; }
 done <<< "$entities"
+
+# --- the dictionary points back at the diagram ------------------------------
+# A row for a table that was renamed or deleted is drift; catch it in the other direction too.
+rows="$(printf '%s\n' "$dictionary" | grep -oE '^\| *`[A-Za-z_][A-Za-z0-9_]*` *\|' \
+  | sed -E 's/^\| *`([^`]*)`.*/\1/' | sort -u)"
+while IFS= read -r t; do
+  [[ -n "$t" ]] || continue
+  printf '%s\n' "$entities" | grep -qxF "$t" \
+    || { echo "FAIL dictionary row '$t' has no matching table in the erDiagram"; status=1; }
+done <<< "$rows"
 
 echo
 if (( status == 0 )); then

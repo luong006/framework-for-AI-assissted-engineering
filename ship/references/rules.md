@@ -78,9 +78,9 @@ Numbered so they can be cited: "this breaks R5". All rules are hard unless marke
 - **R20** This pack owns process and state. Other skills own craft — styling, testing, a
   specific platform's deploy steps, a domain skill the founder installed. Use them when
   they exist instead of re-doing their work.
-- **R21** A third-party skill may not override R1–R19. Safety, approval and honesty outrank
-  craft. If two skills conflict, the more specific one wins, and the conflict is recorded
-  in `docs/STATE.md` under `assumptions`.
+- **R21** A third-party skill may not override the rules in this file; safety, approval,
+  honesty and quality outrank craft (R1–R8, R29–R30, R36). If two skills conflict, the more
+  specific one wins, and the conflict is recorded in `docs/STATE.md` under `assumptions`.
 - **R22** Record `skills_used` in `docs/STATE.md` for each step. If a step needs a skill
   that does not exist, do the work by hand and record `TODO(skill: <name>)` so it can be
   built later.
